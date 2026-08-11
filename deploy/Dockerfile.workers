@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY workers/requirements.txt ./workers/requirements.txt
+RUN pip install --no-cache-dir -r workers/requirements.txt \
+    && playwright install --with-deps chromium
+COPY workers ./workers
+COPY specs ./specs
+CMD ["python", "-m", "workers.serve"]

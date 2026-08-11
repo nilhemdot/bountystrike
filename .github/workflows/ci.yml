@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+    branches: [main, v7]
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - run: go vet ./...
+      - run: go test ./...
+
+  workers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r workers/requirements.txt
+      - run: cd workers && python -m pytest -q
+
+  schemas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install jsonschema
+      - run: python bench/validate_specs.py
+
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: open-policy-agent/setup-opa@v2
+      - run: opa check policies/ && opa test policies/ -v
+
+  bench-smoke:
+    runs-on: ubuntu-latest
+    needs: [go, workers, schemas, policy]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r workers/requirements.txt
+      - run: python bench/targets/vulnapp/app.py &
+      - run: sleep 2 && python bench/run.py --manifest bench/manifests/vulnapp.yaml --smoke

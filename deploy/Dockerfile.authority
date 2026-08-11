@@ -1,0 +1,12 @@
+FROM golang:1.23-alpine AS build
+WORKDIR /src
+COPY go.mod ./
+COPY cmd ./cmd
+COPY internal ./internal
+RUN go build -o /out/bountyctl ./cmd/bountyctl
+
+FROM alpine:3.20
+RUN apk add --no-cache ca-certificates
+COPY --from=build /out/bountyctl /usr/local/bin/bountyctl
+EXPOSE 8888
+ENTRYPOINT ["bountyctl"]

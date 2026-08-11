@@ -1,0 +1,65 @@
+name: bountystrike-v7
+
+services:
+  authority:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.authority
+    command: ["serve", "--listen", ":8888", "--policy", "/policies/scope.rego"]
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./policies:/policies:ro
+      - ./state:/state
+    environment:
+      BS_STATE_DIR: /state
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: bountystrike
+      POSTGRES_DB: bountystrike
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: bountystrike
+      MINIO_ROOT_PASSWORD: bountystrike
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    restart: unless-stopped
+
+  validators:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.workers
+    command: ["python", "-m", "workers.serve"]
+    depends_on:
+      - authority
+      - minio
+    environment:
+      BS_EGRESS_PROXY: http://authority:8888
+      BS_EVIDENCE_BUCKET: evidence
+    restart: unless-stopped
+
+  # intentionally vulnerable benchmark target — never expose publicly
+  vulnapp:
+    build:
+      context: bench/targets/vulnapp
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  miniodata:

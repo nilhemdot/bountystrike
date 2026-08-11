@@ -1,0 +1,25 @@
+# binaries
+bountyctl
+*.exe
+
+# go
+*.test
+*.out
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# runtime state
+engagements/
+bundles/
+state/
+*.jsonl
+!bench/claims/*.json
+
+# env / secrets
+.env
+*.pem
+*.key
